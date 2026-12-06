@@ -1,0 +1,114 @@
+{
+ "id": "web",
+ "orden": 5,
+ "titulo": "Web y servidores",
+ "descripcion": "Crea una página y sírvela desde tu propio teléfono.",
+ "requiere": [
+  "python",
+  "curl"
+ ],
+ "limpieza": "pkill -f 'http.server 8099' 2>/dev/null; true",
+ "pasos": [
+  {
+   "titulo": "Carpeta del sitio",
+   "texto": "",
+   "tarea": "Escribe: mkdir sitio",
+   "solucion": "mkdir sitio",
+   "pista": "",
+   "bien": "",
+   "check": {
+    "cmd": "^mkdir\\s+sitio/?$",
+    "file": "sitio"
+   },
+   "requiere": [
+    "python",
+    "curl"
+   ]
+  },
+  {
+   "titulo": "Entrar",
+   "texto": "",
+   "tarea": "Escribe: cd sitio",
+   "solucion": "cd sitio",
+   "pista": "",
+   "bien": "",
+   "check": {
+    "cmd": "^cd\\s+sitio/?$",
+    "cwd": "sitio$"
+   },
+   "prep": "mkdir -p sitio"
+  },
+  {
+   "titulo": "Tu página",
+   "texto": "Una página web es un archivo HTML.",
+   "tarea": "Escribe: echo \"<h1>Hola Minotauro</h1>\" > index.html",
+   "solucion": "echo \"<h1>Hola Minotauro</h1>\" > index.html",
+   "pista": "",
+   "bien": "",
+   "check": {
+    "file_has": [
+     "index.html",
+     "<h1>"
+    ]
+   },
+   "cwd": "sitio",
+   "prep": "mkdir -p sitio"
+  },
+  {
+   "titulo": "Encender el servidor",
+   "texto": "Python trae un servidor web. El & lo deja corriendo en segundo plano; 127.0.0.1 = solo tu teléfono puede entrar.",
+   "tarea": "Escribe: python -m http.server 8099 --bind 127.0.0.1 >/dev/null 2>&1 &",
+   "solucion": "python -m http.server 8099 --bind 127.0.0.1 >/dev/null 2>&1 &",
+   "pista": "Copia el comando completo, con el & al final.",
+   "bien": "¡Servidor activo!",
+   "check": {
+    "cmd": "http\\.server",
+    "verify": "sleep 1; curl -sf http://127.0.0.1:8099/ >/dev/null"
+   },
+   "cwd": "sitio",
+   "prep": "pkill -f 'http.server 8099' 2>/dev/null; mkdir -p sitio; [ -f sitio/index.html ] || echo '<h1>Hola Minotauro</h1>' > sitio/index.html; true"
+  },
+  {
+   "titulo": "Visitar tu página",
+   "texto": "curl hace de navegador.",
+   "tarea": "Escribe: curl http://127.0.0.1:8099",
+   "solucion": "curl http://127.0.0.1:8099",
+   "pista": "",
+   "bien": "",
+   "check": {
+    "cmd": "^curl\\s",
+    "out": "<h1>"
+   },
+   "cwd": "sitio",
+   "prep": "mkdir -p sitio; [ -f sitio/index.html ] || echo '<h1>Hola Minotauro</h1>' > sitio/index.html; pgrep -f 'http.server 8099' >/dev/null || (cd sitio && nohup python -m http.server 8099 --bind 127.0.0.1 >/dev/null 2>&1 &); sleep 1; true"
+  },
+  {
+   "titulo": "Cabeceras de tu servidor",
+   "texto": "",
+   "tarea": "Escribe: curl -I http://127.0.0.1:8099",
+   "solucion": "curl -I http://127.0.0.1:8099",
+   "pista": "",
+   "bien": "",
+   "check": {
+    "cmd": "^curl\\s.*-I",
+    "out": "200"
+   },
+   "cwd": "sitio",
+   "prep": "mkdir -p sitio; [ -f sitio/index.html ] || echo '<h1>Hola Minotauro</h1>' > sitio/index.html; pgrep -f 'http.server 8099' >/dev/null || (cd sitio && nohup python -m http.server 8099 --bind 127.0.0.1 >/dev/null 2>&1 &); sleep 1; true"
+  },
+  {
+   "titulo": "Apagar el servidor",
+   "texto": "Siempre apaga lo que no uses.",
+   "tarea": "Escribe: pkill -f \"http.server 8099\"",
+   "solucion": "pkill -f \"http.server 8099\"",
+   "pista": "pkill -f y parte del comando.",
+   "bien": "¡Curso de servidores completado!",
+   "check": {
+    "cmd": "kill",
+    "verify": "sleep 1; ! curl -sf http://127.0.0.1:8099/ >/dev/null"
+   },
+   "cwd": "sitio",
+   "prep": "mkdir -p sitio; [ -f sitio/index.html ] || echo '<h1>Hola Minotauro</h1>' > sitio/index.html; pgrep -f 'http.server 8099' >/dev/null || (cd sitio && nohup python -m http.server 8099 --bind 127.0.0.1 >/dev/null 2>&1 &); sleep 1; true"
+  }
+ ]
+}

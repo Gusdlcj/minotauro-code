@@ -1,0 +1,662 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Minotauro Code - comando principal
+MCODE_HOME="${MCODE_HOME:-$HOME/.minotauro}"
+[ -f "$MCODE_HOME/config.sh" ] && source "$MCODE_HOME/config.sh"
+source "$MCODE_HOME/lib/themes.sh"
+mcode_theme "$MC_THEME"
+VERSION=$(cat "$MCODE_HOME/VERSION" 2>/dev/null || echo "?")
+WWW="$HOME/mcode-www"; PROJ="$HOME/mcode-proyectos"; RUN="$MCODE_HOME/run"
+AI="$MCODE_HOME/bin/mcode-ai"
+LEARN="$MCODE_HOME/bin/mcode-learn"
+mkdir -p "$WWW" "$PROJ" "$RUN"
+
+c()  { printf '\e[38;5;%sm' "$1"; }
+RS=$'\e[0m'; DIM=$'\e[38;5;244m'; WHITE=$'\e[38;5;255m'
+C_PROG=45; C_CYB=196; C_SRV=82; C_IA=207; C_UTIL=214; C_EXTRA=250; C_LEARN=226; OK=46; BAD=196
+has() { command -v "$1" >/dev/null 2>&1; }
+spaces() { printf '%*s' "$1" ''; }
+yes_no() { read -rp "$1 (s/N): " _r; [[ $_r =~ ^[sS]$ ]]; }
+
+# ====================== CONFIG ======================
+set_cfg() { # clave valor
+  local v="${2//[\"\$\`\\|]/}"
+  grep -v "^$1=" "$MCODE_HOME/config.sh" > "$MCODE_HOME/config.tmp" 2>/dev/null
+  printf '%s="%s"\n' "$1" "$v" >> "$MCODE_HOME/config.tmp"
+  mv "$MCODE_HOME/config.tmp" "$MCODE_HOME/config.sh"
+}
+
+# ====================== BANNER ======================
+local_ip() {
+  local ip
+  ip=$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -1)
+  [ -z "$ip" ] && ip=$(ifconfig 2>/dev/null | awk '/inet /{print $2}' | sed 's/addr://' | grep -v '^127\.' | head -1)
+  [ -z "$ip" ] && ip=$(ip -4 addr 2>/dev/null | awk '/inet /{print $2}' | cut -d/ -f1 | grep -v '^127\.' | head -1)
+  echo "${ip:-Sin red}"
+}
+
+banner() {
+  local startup=0 fast=0 a
+  for a in "$@"; do [ "$a" = "--startup" ] && startup=1; [ "$a" = "--fast" ] && fast=1; done
+  [ "$MC_ANIM" = "off" ] && fast=1
+  [ -t 1 ] || fast=1
+  local cols=${MC_COLS:-$(tput cols 2>/dev/null || echo 80)}
+  [ "$startup" = 0 ] && [ -t 1 ] && clear
+
+  local pubf; pubf=$(mktemp 2>/dev/null || echo "$RUN/pub.$$")
+  ( curl -4 -s --max-time 3 ifconfig.me >"$pubf" 2>/dev/null ) &
+
+  local art="$MC_ART"
+  case "$art" in wide|mid|small) ;; *)
+    if [ "$cols" -ge 104 ]; then art=wide; elif [ "$cols" -ge 54 ]; then art=mid; else art=small; fi ;;
+  esac
+  local title=small; [ "$cols" -ge 74 ] && title=wide
+  local delay=0.03; [ "$fast" = 1 ] && delay=0
+
+  [ -t 1 ] && printf '\e[?25l'
+  trap '[ -t 1 ] && printf "\e[?25h"' EXIT
+
+  local -a G; read -ra G <<<"$MC_GRAD"
+  local -a L; mapfile -t L < "$MCODE_HOME/assets/toro_$art.txt"
+  local w=0 l; for l in "${L[@]}"; do [ ${#l} -gt $w ] && w=${#l}; done
+  local pad=$(( (cols - w) / 2 )); [ $pad -lt 0 ] && pad=0
+  local n=${#L[@]} i
+  echo
+  for ((i=0; i<n; i++)); do
+    printf '%s\e[38;5;%sm%s%s\n' "$(spaces $pad)" "${G[$(( i * ${#G[@]} / n ))]}" "${L[$i]}" "$RS"
+    [ "$delay" != 0 ] && sleep "$delay"
+  done
+
+  local -a T; mapfile -t T < "$MCODE_HOME/assets/title_$title.txt"
+  local tw=${#T[0]}; local tp=$(( (cols - tw) / 2 )); [ $tp -lt 0 ] && tp=0
+  echo
+  for l in "${T[@]}"; do
+    printf '%s\e[1;38;5;%sm%s%s\n' "$(spaces $tp)" "$MC_ACCENT" "$l" "$RS"
+    [ "$delay" != 0 ] && sleep 0.05
+  done
+  local sub="aprender · programar · ciberseguridad · servidores · IA"
+  printf '%s%s%s%s\n\n' "$(spaces $(( (cols - ${#sub}) / 2 > 0 ? (cols - ${#sub}) / 2 : 0 )))" "$DIM" "$sub" "$RS"
+
+  wait
+  local pub; pub=$(cat "$pubf" 2>/dev/null); rm -f "$pubf"
+  [ -z "$pub" ] && pub="Offline"
+  local model arch andr up
+  model=$(getprop ro.product.model 2>/dev/null); model=${model:-desconocido}
+  arch=$(uname -m)
+  andr=$(getprop ro.build.version.release 2>/dev/null); andr=${andr:-?}
+  up=$(uptime -p 2>/dev/null || uptime 2>/dev/null | sed 's/.*up/up/;s/,  *[0-9]* user.*//'); up=${up#up }
+
+  local -a LB VL
+  LB=("IP local" "IP pública" "Modelo" "Arquitectura" "Android" "Encendido")
+  VL=("$(local_ip)" "$pub" "$model" "$arch" "$andr" "$up")
+  local maxv=0 v
+  for v in "${VL[@]}"; do v="${v:0:34}"; [ ${#v} -gt $maxv ] && maxv=${#v}; done
+  local bw=$(( 14 + maxv )); [ $bw -lt 38 ] && bw=38
+  local bp=$(( (cols - bw) / 2 )); [ $bp -lt 0 ] && bp=0
+  local sp; sp=$(spaces $bp)
+  hdr() { printf '%s\e[38;5;%sm── %s %s%s\n' "$sp" "$MC_ACCENT" "$1" "$(printf '─%.0s' $(seq 1 $(( bw - ${#1} - 4 ))))" "$RS"; }
+  row() { printf '%s%s%s%s%s %s%s%s\n' "$sp" "$DIM" "$1" "$(spaces $(( 13 - ${#1} )))" "$RS" "$WHITE" "${2:0:34}" "$RS"; [ "$delay" != 0 ] && sleep 0.04; }
+
+  hdr "RED";      row "${LB[0]}" "${VL[0]}"; row "${LB[1]}" "${VL[1]}"
+  hdr "SISTEMA";  row "${LB[2]}" "${VL[2]}"; row "${LB[3]}" "${VL[3]}"; row "${LB[4]}" "${VL[4]}"; row "${LB[5]}" "${VL[5]}"
+  hdr "HERRAMIENTAS"
+  local chk="" t
+  for t in nmap python git; do
+    if has "$t"; then chk+="$(c $OK)[OK]${RS} ${WHITE}$t${RS}   "; else chk+="$(c $BAD)[X]${RS}  ${WHITE}$t${RS}   "; fi
+  done
+  printf '%s%s\n' "$sp" "$chk"
+  if [ -s "$MCODE_HOME/progress.txt" ]; then
+    hdr "APRENDIZAJE"; row "Pasos" "$(wc -l < "$MCODE_HOME/progress.txt" | tr -d ' ') completados"
+  fi
+  echo
+  local tip="mcode help  ·  v$VERSION"
+  printf '%s%s%s%s\n\n' "$(spaces $(( (cols - ${#tip}) / 2 > 0 ? (cols - ${#tip}) / 2 : 0 )))" "$DIM" "$tip" "$RS"
+  [ -t 1 ] && printf '\e[?25h'
+}
+
+# ====================== REGISTRO DE HERRAMIENTAS ======================
+# num|sección|nombre|comando|paquete|función
+#  paquete: nombre pkg | npm:paquete | info (solo guía, no instala)
+TOOLS=(
+"1|prog|Python 3|python|python|t_python"
+"2|prog|Node.js|node|nodejs|t_node"
+"3|prog|Git|git|git|t_git"
+"4|prog|GitHub CLI (gh)|gh|gh|t_gh"
+"5|prog|PHP|php|php|t_php"
+"6|prog|C (clang)|clang|clang|t_clang"
+"7|prog|Go|go|golang|t_go"
+"8|prog|Rust|rustc|rust|t_rust"
+"9|prog|Java|java|openjdk-17|t_java"
+"10|prog|Editor nano|nano|nano|t_nano"
+"11|prog|Neovim|nvim|neovim|t_nvim"
+"12|prog|tmux (varias ventanas)|tmux|tmux|t_tmux"
+"13|prog|jq (leer JSON)|jq|jq|t_jq"
+"14|prog|Nuevo proyecto|bash|bash|t_newproj"
+"15|cyb|Nmap (puertos)|nmap|nmap|t_nmap"
+"16|cyb|DNS (dig)|dig|dnsutils|t_dig"
+"17|cyb|Whois|whois|whois|t_whois"
+"18|cyb|Certificado SSL|openssl|openssl-tool|t_ssl"
+"19|cyb|Hashes y contraseñas|sha256sum|coreutils|t_hash"
+"20|cyb|Puertos locales|netstat|net-tools|t_ports"
+"21|cyb|Cabeceras HTTP|curl|curl|t_headers"
+"22|cyb|Traceroute|traceroute|traceroute|t_traceroute"
+"23|cyb|Ping|ping|inetutils|t_ping"
+"24|cyb|Netcat|nc|netcat-openbsd|t_nc"
+"25|cyb|Dispositivos de mi red|nmap|nmap|t_lan"
+"68|cyb|Captura de tráfico (tcpdump, pide root)|tcpdump|tcpdump|t_tcpdump"
+"69|cyb|Antivirus (ClamAV, requiere configuración)|clamscan|clamav|t_clamav"
+"26|srv|Servidor Python|python|python|t_srv_py"
+"27|srv|Servidor PHP|php|php|t_srv_php"
+"28|srv|Servidor Node|node|nodejs|t_srv_node"
+"29|srv|Nginx|nginx|nginx|t_nginx"
+"30|srv|SQLite (base de datos)|sqlite3|sqlite|t_sqlite"
+"31|srv|Crear sitio de ejemplo|bash|bash|t_site"
+"32|srv|Servidor SSH|sshd|openssh|t_ssh"
+"33|srv|Túnel a Internet|ssh|openssh|t_tunnel"
+"34|srv|Ver / detener servidores|bash|bash|t_srv_stop"
+"35|ia|Claude (API)|python|python|t_ai_claude"
+"36|ia|Gemini (API)|python|python|t_ai_gemini"
+"37|ia|OpenAI / compatible (API)|python|python|t_ai_openai"
+"38|ia|Ollama (modelos locales)|ollama|ollama|t_ollama"
+"39|ia|Gemini CLI (fork Termux)|gemini|npm:@mmmbuto/gemini-cli-termux|t_gemini_cli"
+"40|ia|Claude Code (guía)|bash|info|t_claude_code"
+"41|ia|Claves y modelos de IA|python|python|t_ai_keys"
+"42|util|htop (monitor)|htop|htop|t_htop"
+"43|util|tree (árbol de carpetas)|tree|tree|t_tree"
+"44|util|ripgrep (buscar texto)|rg|ripgrep|t_rg"
+"45|util|fastfetch (info del sistema)|fastfetch|fastfetch|t_fastfetch"
+"46|util|FFmpeg (audio y video)|ffmpeg|ffmpeg|t_ffmpeg"
+"47|util|Respaldo de Minotauro Code|tar|tar|t_backup"
+"48|learn|Curso: Terminal desde cero|python|python|t_curso_terminal"
+"49|learn|Curso: Git básico|python|python|t_curso_git"
+"50|learn|Curso: Python primeros pasos|python|python|t_curso_python"
+"51|learn|Curso: Redes básicas|python|python|t_curso_redes"
+"52|learn|Curso: Web y servidores|python|python|t_curso_web"
+"53|learn|Retos de seguridad defensiva|python|python|t_curso_retos"
+"54|learn|Mi progreso|python|python|t_progreso"
+"55|learn|Tutor IA (pregunta lo que no entiendas)|python|python|t_tutor"
+"56|learn|Ejemplos de comandos (cheat.sh)|curl|curl|t_cheat"
+"57|learn|Manual de comandos (man)|man|man|t_man"
+"58|prog|Ruby|ruby|ruby|t_ruby"
+"59|prog|Editor micro (fácil)|micro|micro|t_micro"
+"60|prog|bat (ver código con colores)|bat|bat|t_bat"
+"61|cyb|Socat (laboratorio de redes)|socat|socat|t_socat"
+"62|util|fd (buscar archivos)|fd|fd|t_fd"
+"63|util|ncdu (qué ocupa espacio)|ncdu|ncdu|t_ncdu"
+"64|util|w3m (navegador de texto)|w3m|w3m|t_w3m"
+"65|util|wget (descargas)|wget|wget|t_wget"
+"66|util|rsync (copias)|rsync|rsync|t_rsync"
+"67|util|bc (calculadora)|bc|bc|t_bc"
+)
+sec_color() { case $1 in prog) echo $C_PROG;; cyb) echo $C_CYB;; srv) echo $C_SRV;; ia) echo $C_IA;; util) echo $C_UTIL;; extra) echo $C_EXTRA;; learn) echo $C_LEARN;; esac; }
+sec_name()  { case $1 in prog) echo "PROGRAMACIÓN";; cyb) echo "CIBERSEGURIDAD";; srv) echo "SERVIDORES";; ia) echo "INTELIGENCIA ARTIFICIAL";; util) echo "UTILIDADES";; extra) echo "MIS OTRAS HERRAMIENTAS";; learn) echo "APRENDER";; esac; }
+sec_key()   { case $1 in prog|programacion|programación) echo prog;; cyb|ciber|ciberseguridad) echo cyb;; srv|servidores|servidor) echo srv;; ia|IA) echo ia;; util|utilidades) echo util;; extra|otras|mias|mis) echo extra;; learn|aprender|curso|cursos) echo learn;; esac; }
+
+
+# ====================== HERRAMIENTAS DETECTADAS ======================
+# Todo lo que instales con pkg o npm aparece solo en el menú (desde el número 101).
+PREFIX="${PREFIX:-/data/data/com.termux/files/usr}"
+EXTRA_DB="$MCODE_HOME/extras.db"; HIDDEN="$MCODE_HOME/hidden.txt"
+EXTRAS=(); EXTRAS_LOADED=0
+BASE_SKIP=" bash coreutils apt dpkg busybox findutils grep sed gawk diffutils less ed tar gzip bzip2 xz-utils util-linux dash command-not-found man ncurses ncurses-utils procps zsh fzf openssl ca-certificates resolv-conf pcre2 readline "
+
+extras_refresh() {
+  if [ -f "$EXTRA_DB" ] && [ "$EXTRA_DB" -nt "$PREFIX/var/lib/dpkg/status" ] && [ "$EXTRA_DB" -nt "$PREFIX/lib/node_modules" ]; then return; fi
+  declare -A NUM; local max=100 num cmd spec e p l t b reg=" " tmp="$EXTRA_DB.tmp"
+  if [ -f "$EXTRA_DB" ]; then
+    while IFS='|' read -r num cmd spec; do NUM["$spec"]=$num; [ "$num" -gt "$max" ] && max=$num; done < "$EXTRA_DB"
+  fi
+  for e in "${TOOLS[@]}"; do IFS='|' read -r _ _ _ _ spec _ <<<"$e"; reg+="${spec#npm:} "; done
+  : > "$tmp"
+  add() { # spec cmd
+    grep -qx -- "$1" "$HIDDEN" 2>/dev/null && return; grep -qx -- "$2" "$HIDDEN" 2>/dev/null && return
+    if [ -n "${NUM[$1]}" ]; then num=${NUM[$1]}; else max=$((max+1)); num=$max; fi
+    echo "$num|$2|$1" >> "$tmp"
+  }
+  local pk; pk=$(apt-mark showmanual 2>/dev/null | sort)
+  [ -z "$pk" ] && pk=$(dpkg-query -W -f='${Package}\n' 2>/dev/null | sort)
+  for p in $pk; do
+    case "$p" in lib*|termux-*|*-repo) continue ;; esac
+    [[ "$BASE_SKIP" == *" $p "* || "$reg" == *" $p "* ]] && continue
+    if [ -x "$PREFIX/bin/$p" ]; then b="$PREFIX/bin/$p"; else b=$(dpkg -L "$p" 2>/dev/null | grep -m1 "^$PREFIX/bin/[^/]*$"); fi
+    [ -n "$b" ] && add "$p" "${b##*/}"
+  done
+  for l in "$PREFIX"/bin/*; do
+    [ -L "$l" ] || continue
+    t=$(readlink "$l"); case "$t" in *node_modules/*) ;; *) continue ;; esac
+    p=$(echo "$t" | sed -n 's#.*node_modules/\(@[^/]*/[^/]*\|[^/@][^/]*\)/.*#\1#p')
+    case "$p" in ""|npm|corepack) continue ;; esac
+    [[ "$reg" == *" $p "* ]] && continue
+    add "npm:$p" "${l##*/}"
+  done
+  mv "$tmp" "$EXTRA_DB"
+}
+extras_load() {
+  [ "$EXTRAS_LOADED" = 1 ] && return; EXTRAS_LOADED=1
+  [ -f "$EXTRA_DB" ] || echo "${DIM}Buscando tus herramientas instaladas...${RS}" >&2
+  extras_refresh
+  local num cmd spec; EXTRAS=()
+  [ -f "$EXTRA_DB" ] && while IFS='|' read -r num cmd spec; do
+    command -v "$cmd" >/dev/null 2>&1 && EXTRAS+=("$num|extra|$cmd|$cmd|$spec|t_extra")
+  done < "$EXTRA_DB"
+}
+t_extra() { read -rp "Argumentos para $cmd (Enter = ninguno): " a; $cmd $a; }
+hide_tool() { [ -z "$1" ] && { echo "Uso: mcode hide <nombre>"; return; }; echo "$1" >> "$HIDDEN"; touch -d "2000-01-01" "$EXTRA_DB" 2>/dev/null; echo "'$1' oculto del menú. (mcode unhide $1 para volver a verlo)"; }
+unhide_tool() { [ -f "$HIDDEN" ] && grep -vx -- "$1" "$HIDDEN" > "$HIDDEN.tmp" && mv "$HIDDEN.tmp" "$HIDDEN"; touch -d "2000-01-01" "$EXTRA_DB" 2>/dev/null; echo "'$1' visible otra vez."; }
+
+list_tools() {
+  local want="" last="" e num sec name cmd pkg fn col mark s
+  [ -n "$1" ] && want=$(sec_key "$1")
+  [ -n "$1" ] && [ -z "$want" ] && { echo "Secciones: learn, prog, cyb, srv, ia, util, extra"; return; }
+  echo
+  extras_load
+  for s in learn prog cyb srv ia util extra; do
+    [ -n "$want" ] && [ "$s" != "$want" ] && continue
+    for e in "${TOOLS[@]}" "${EXTRAS[@]}"; do
+      IFS='|' read -r num sec name cmd pkg fn <<<"$e"
+      [ "$sec" != "$s" ] && continue
+      col=$(sec_color "$sec")
+      if [ "$sec" != "$last" ]; then printf '\n  \e[1;38;5;%sm■ %s%s\n' "$col" "$(sec_name "$sec")" "$RS"; last=$sec; fi
+      if [ "$pkg" = info ]; then mark="${DIM}i${RS}"; elif has "$cmd"; then mark="$(c $OK)●${RS}"; else mark="${DIM}○${RS}"; fi
+      printf '   \e[38;5;%sm%3s%s  %s %s\n' "$col" "$num" "$RS" "$mark" "$name"
+    done
+  done
+  printf '\n  %s● instalado  ○ se instala al elegirlo  i guía%s\n\n' "$DIM" "$RS"
+}
+
+find_tool() { local e; extras_load; for e in "${TOOLS[@]}" "${EXTRAS[@]}"; do [ "${e%%|*}" = "$1" ] && { echo "$e"; return 0; }; done; return 1; }
+
+install_pkg() { # $1 = pkg | npm:x
+  case "$1" in
+    npm:*)
+      echo "$(c 214)Paquete npm de terceros: ${1#npm:}$RS"
+      yes_no "¿Instalarlo?" || return 1
+      has npm || pkg install -y nodejs || return 1
+      npm install -g "${1#npm:}" ;;
+    *) pkg install -y $1 ;;
+  esac
+}
+
+run_tool() {
+  local e num sec name cmd pkg fn
+  e=$(find_tool "$1") || { echo "$(c $BAD)No existe la herramienta '$1'. Usa: mcode list$RS"; return 1; }
+  IFS='|' read -r num sec name cmd pkg fn <<<"$e"
+  if [ "$pkg" != info ] && ! has "$cmd"; then
+    echo "$(c 214)Instalando $name...$RS"
+    install_pkg "$pkg" || { echo "$(c $BAD)No se pudo instalar $name$RS"; return 1; }
+    has "$cmd" || { echo "$(c $BAD)'$cmd' sigue sin estar disponible$RS"; return 1; }
+  fi
+  printf '\e[1;38;5;%sm▶ %s%s\n\n' "$(sec_color "$sec")" "$name" "$RS"
+  "$fn"
+}
+
+upgrade_tool() {
+  local e num sec name cmd pkg fn
+  e=$(find_tool "$1") || { echo "No existe la herramienta '$1'"; return 1; }
+  IFS='|' read -r num sec name cmd pkg fn <<<"$e"
+  [ "$pkg" = info ] && { echo "Esta entrada es solo una guía."; return; }
+  case "$pkg" in
+    npm:*) npm install -g "${pkg#npm:}@latest" ;;
+    *) pkg update -y && pkg install -y $pkg ;;
+  esac
+}
+
+menu() {
+  list_tools
+  printf '  %sh = ayuda · u = desinstalar%s\n' "$DIM" "$RS"
+  read -rp "  $(c $MC_ACCENT)Número o sección (learn/prog/cyb/srv/ia/util/extra, 0 = salir): $RS" n
+  case "$n" in
+    ""|0) return ;;
+    h|H|help|ayuda) help_cmd ;;
+    u|U|uninstall|desinstalar) bash "$MCODE_HOME/uninstall.sh" ;;
+    *[!0-9]*) list_tools "$n" ;;
+    *) echo; run_tool "$n" ;;
+  esac
+}
+
+# ---------- Programación ----------
+t_python() { read -rp "Archivo .py (Enter = consola): " f; if [ -n "$f" ]; then python "$f"; else python; fi; }
+t_node()   { read -rp "Archivo .js (Enter = consola): " f; if [ -n "$f" ]; then node "$f"; else node; fi; }
+t_php()    { read -rp "Archivo .php (Enter = consola): " f; if [ -n "$f" ]; then php "$f"; else php -a; fi; }
+t_nano()   { read -rp "Archivo a editar: " f; nano "$f"; }
+t_nvim()   { read -rp "Archivo a editar (Enter = vacío): " f; nvim $f; }
+t_tmux()   { tmux; }
+t_jq()     { read -rp "Archivo JSON: " f; jq . "$f"; }
+t_clang()  { read -rp "Archivo .c: " f; [ -f "$f" ] && clang "$f" -o "${f%.c}.out" && "./${f%.c}.out"; }
+t_go()     { read -rp "Archivo .go: " f; go run "$f"; }
+t_rust()   { read -rp "Archivo .rs: " f; [ -f "$f" ] && rustc "$f" -o "${f%.rs}.out" && "./${f%.rs}.out"; }
+t_java()   { read -rp "Archivo .java: " f; java "$f"; }
+t_git() {
+  echo " 1) Configurar nombre y correo   2) Clonar repositorio   3) Estado de la carpeta actual"
+  read -rp "> " o
+  case $o in
+    1) read -rp "Nombre: " n; read -rp "Correo: " m; git config --global user.name "$n"; git config --global user.email "$m"; echo "Listo." ;;
+    2) read -rp "URL: " u; git clone "$u" ;;
+    3) git status ;;
+  esac
+}
+t_gh() {
+  echo " 1) Iniciar sesión   2) Ver estado   3) Crear repo público con la carpeta actual y subirla"
+  read -rp "> " o
+  case $o in
+    1) gh auth login ;;
+    2) gh auth status ;;
+    3) echo "Carpeta: $(pwd)"; read -rp "Nombre del repositorio: " n
+       [ -d .git ] || { git init && git add . && git commit -m "primer commit"; }
+       gh repo create "$n" --public --source=. --push ;;
+  esac
+}
+t_newproj() {
+  read -rp "Lenguaje (python/node/bash/php/c): " lang; read -rp "Nombre del proyecto: " name
+  d="$PROJ/$name"; mkdir -p "$d"
+  case $lang in
+    python) cp "$MCODE_HOME/examples/hola.py" "$d/main.py" ;;
+    node)   cp "$MCODE_HOME/examples/hola.js" "$d/index.js" ;;
+    bash)   cp "$MCODE_HOME/examples/hola.sh" "$d/main.sh"; chmod +x "$d/main.sh" ;;
+    php)    echo '<?php echo "Hola desde PHP\n";' > "$d/index.php" ;;
+    c)      cp "$MCODE_HOME/examples/hola.c" "$d/main.c" ;;
+    *) echo "Lenguaje no válido"; rmdir "$d"; return ;;
+  esac
+  echo "Creado en $d"
+}
+
+# ---------- Ciberseguridad (uso ético) ----------
+authorized() {
+  case $1 in localhost|127.0.0.1|::1) return 0 ;; esac
+  echo "$(c 214)Solo analiza equipos tuyos o con permiso por escrito.$RS"
+  yes_no "¿Tienes autorización sobre '$1'?"
+}
+t_nmap() {
+  read -rp "Objetivo (IP o dominio): " t; authorized "$t" || { echo "Cancelado."; return; }
+  echo " 1) Rápido   2) Servicios y versiones   3) Solo ver si está activo"
+  read -rp "> " m
+  case $m in 2) nmap -sT -sV "$t" ;; 3) nmap -sn "$t" ;; *) nmap -sT -F -T4 "$t" ;; esac
+}
+t_lan() {
+  local ip net; ip=$(local_ip)
+  [ "$ip" = "Sin red" ] && { echo "Sin red."; return; }
+  if ! [[ $ip =~ ^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.) ]]; then
+    echo "$(c 214)Tu IP ($ip) no es de una red local privada (parece datos móviles).$RS"
+    echo "Conéctate a tu Wi-Fi para escanear solo tu propia red."; return
+  fi
+  net="${ip%.*}.0/24"; echo "Tu red: $net"
+  yes_no "¿Es tu red o tienes permiso?" && nmap -sn "$net"
+}
+t_tcpdump() {
+  echo "$(c 214)Captura tu propio tráfico para ver cómo viajan los paquetes (puede pedir permisos de root).$RS"
+  read -rp "¿Cuántos paquetes capturar? (20): " n; n=${n:-20}
+  tcpdump -c "$n" -nn 2>&1 | head -60
+}
+t_clamav() {
+  has freshclam && { echo "Actualizando firmas de virus (puede tardar)..."; freshclam 2>&1 | tail -5; }
+  read -rp "Carpeta a revisar (Enter = Descargas): " d
+  clamscan -r --bell -i "${d:-$HOME/storage/downloads}" 2>&1 | tail -40
+}
+t_dig()     { read -rp "Dominio: " d; dig +short "$d" A AAAA MX NS TXT; }
+t_whois()   { read -rp "Dominio: " d; whois "$d" | head -40; }
+t_headers() { read -rp "URL (https://...): " u; curl -sIL --max-time 10 "$u"; }
+t_ports()   { netstat -tuln 2>/dev/null || echo "Android limita esta información en tu versión."; }
+t_traceroute() { read -rp "Host: " h; traceroute "$h"; }
+t_ping()    { read -rp "Host: " h; ping -c 4 "$h"; }
+t_nc() {
+  echo " 1) Probar si un puerto está abierto   2) Escuchar en un puerto"; read -rp "> " o
+  case $o in
+    1) read -rp "Host: " h; read -rp "Puerto: " p; authorized "$h" && nc -zv -w 3 "$h" "$p" ;;
+    2) read -rp "Puerto: " p; nc -l "$p" ;;
+  esac
+}
+t_ssl() {
+  read -rp "Dominio: " h
+  echo | openssl s_client -connect "$h:443" -servername "$h" 2>/dev/null | openssl x509 -noout -subject -issuer -dates
+}
+t_hash() {
+  echo " 1) Hash de texto o archivo   2) Generar contraseña segura"; read -rp "> " o
+  if [ "$o" = 2 ]; then
+    read -rp "Longitud (16): " l; tr -dc 'A-Za-z0-9!@#%^&*_-' </dev/urandom | head -c "${l:-16}"; echo
+  else
+    read -rp "Texto o ruta de archivo: " x
+    if [ -f "$x" ]; then sha256sum "$x"; md5sum "$x"; else printf '%s' "$x" | sha256sum; printf '%s' "$x" | md5sum; fi
+  fi
+}
+
+# ---------- Servidores ----------
+lan_ip() { local i; i=$(local_ip); [ "$i" = "Sin red" ] && i=127.0.0.1; echo "$i"; }
+start_srv() { # nombre puerto host-visible comando...
+  local n=$1 p=$2 h=$3; shift 3
+  ( cd "$WWW" && nohup "$@" >"$RUN/$n-$p.log" 2>&1 & echo $! >"$RUN/$n-$p.pid" )
+  sleep 1; echo "$(c $OK)$n activo → http://$h:$p$RS   (carpeta: $WWW)"
+}
+srv_ask() { read -rp "Puerto (8080): " p; p=${p:-8080}
+  if yes_no "¿Exponer a tu red local?"; then H=0.0.0.0; SHOWN=$(lan_ip); else H=127.0.0.1; SHOWN=127.0.0.1; fi; P=$p; }
+t_srv_py()   { srv_ask; start_srv python "$P" "$SHOWN" python -m http.server "$P" --bind "$H"; }
+t_srv_php()  { srv_ask; start_srv php "$P" "$SHOWN" php -S "$H:$P"; }
+t_srv_node() { srv_ask; start_srv node "$P" "$SHOWN" node "$MCODE_HOME/examples/server.js" "$P" "$H" "$WWW"; }
+t_site() {
+  cat > "$WWW/index.html" <<'HTML'
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Minotauro Code</title><body style="background:#000;color:#f33;font-family:monospace;padding:2rem">
+<h1>Minotauro Code</h1><p>Tu servidor funciona.</p></body></html>
+HTML
+  echo "Sitio creado en $WWW/index.html"
+}
+t_nginx() {
+  echo " 1) Iniciar   2) Detener   3) Recargar configuración   4) Dónde están los archivos"; read -rp "> " o
+  case $o in
+    1) nginx && echo "nginx activo (normalmente en http://127.0.0.1:8080)" ;;
+    2) nginx -s stop && echo "nginx detenido" ;;
+    3) nginx -s reload ;;
+    4) echo "Config: $PREFIX/etc/nginx/nginx.conf"; echo "Web:    $PREFIX/share/nginx/html" ;;
+  esac
+}
+t_sqlite() { read -rp "Archivo de base de datos (ej. datos.db): " f; sqlite3 "$f"; }
+t_ssh() {
+  echo " 1) Iniciar sshd (puerto 8022)  2) Detener  3) Crear contraseña  4) Ver cómo conectarme"
+  read -rp "> " o
+  case $o in
+    1) sshd && echo "sshd activo en el puerto 8022" ;;
+    2) pkill sshd && echo "sshd detenido" ;;
+    3) passwd ;;
+    4) echo "Desde otro equipo: ssh -p 8022 $(whoami)@$(lan_ip)" ;;
+  esac
+}
+t_tunnel() {
+  echo "$(c 214)Publica un puerto local en Internet con localhost.run (servicio de terceros).$RS"
+  read -rp "Puerto local (8080): " p; p=${p:-8080}
+  yes_no "Cualquiera con el enlace podrá verlo. ¿Continuar?" || return
+  ssh -o StrictHostKeyChecking=accept-new -R 80:localhost:"$p" nokey@localhost.run
+}
+t_srv_stop() {
+  local f found=0
+  for f in "$RUN"/*.pid; do [ -f "$f" ] || continue
+    if kill -0 "$(cat "$f")" 2>/dev/null; then echo "activo: $(basename "$f" .pid) (pid $(cat "$f"))"; found=1; else rm -f "$f"; fi
+  done
+  [ $found = 0 ] && { echo "No hay servidores activos."; return; }
+  yes_no "¿Detenerlos todos?" && { for f in "$RUN"/*.pid; do kill "$(cat "$f")" 2>/dev/null; rm -f "$f"; done; echo "Detenidos."; }
+}
+
+# ---------- Inteligencia artificial ----------
+t_ai_claude() { python "$AI" anthropic; }
+t_ai_gemini() { python "$AI" gemini; }
+t_ai_openai() { python "$AI" openai; }
+t_ai_keys()   { python "$AI" setup; }
+t_ollama() {
+  echo " 1) Iniciar servidor   2) Descargar y chatear con un modelo   3) Ver modelos   4) Detener servidor"
+  echo " ${DIM}Modelos pequeños para teléfono: smollm:135m, qwen2.5:0.5b, llama3.2:1b${RS}"
+  read -rp "> " o
+  case $o in
+    1) nohup ollama serve >"$RUN/ollama.log" 2>&1 & sleep 2; echo "Servidor iniciado (log: $RUN/ollama.log)" ;;
+    2) read -rp "Modelo: " m; ollama run "$m" ;;
+    3) ollama list ;;
+    4) pkill ollama && echo "Detenido" ;;
+  esac
+}
+t_gemini_cli() { gemini; }
+t_claude_code() {
+  echo "Claude Code no tiene instalación oficial para Termux (usa libc de Linux y"
+  echo "Android usa Bionic). La comunidad lo ejecuta con parches de terceros."
+  echo
+  echo "Guía de la comunidad (revísala antes de ejecutar sus scripts):"
+  echo "  github.com/ferrumclaudepilgrim/claude-code-android"
+  echo
+  echo "Alternativa sin parches: usa la herramienta 35 (Claude por API)."
+}
+
+# ---------- Utilidades ----------
+t_htop() { htop; }
+t_fastfetch() { fastfetch; }
+t_tree() { read -rp "Carpeta (Enter = actual): " d; tree -L 2 "${d:-.}"; }
+t_rg() { read -rp "Texto a buscar: " q; read -rp "Carpeta (Enter = actual): " d; rg -n "$q" "${d:-.}" | head -60; }
+t_ffmpeg() { read -rp "Archivo de entrada: " i; read -rp "Archivo de salida (ej. salida.mp3): " o; ffmpeg -i "$i" "$o"; }
+t_backup() {
+  local dest="$HOME/storage/downloads" f items=()
+  [ -d "$dest" ] || dest="$HOME"
+  f="$dest/minotauro-backup-$(date +%Y%m%d-%H%M).tgz"
+  for x in .minotauro mcode-proyectos mcode-www .zsh_history; do [ -e "$HOME/$x" ] && items+=("$x"); done
+  tar czf "$f" -C "$HOME" --exclude='.minotauro/ai.json' --exclude='.minotauro/plugins' \
+    --exclude='.minotauro/repo' --exclude='.minotauro/run' "${items[@]}" && echo "Respaldo: $f (sin tus claves de IA)"
+}
+
+# ---------- Aprender ----------
+t_curso_terminal() { python "$LEARN" terminal; }
+t_curso_git()      { python "$LEARN" git; }
+t_curso_python()   { python "$LEARN" python; }
+t_curso_redes()    { python "$LEARN" redes; }
+t_curso_web()      { python "$LEARN" web; }
+t_curso_retos()    { python "$LEARN" retos; }
+t_progreso()       { python "$LEARN" progreso; }
+t_tutor()          { python "$AI" tutor; }
+t_cheat() {
+  read -rp "Comando o tema (ej. tar, git, python/lambda): " q
+  q=$(printf '%s' "$q" | tr -cd 'A-Za-z0-9._+/-')
+  [ -z "$q" ] && return
+  curl -s --max-time 10 "https://cheat.sh/${q}?T" | head -70
+}
+t_man() { read -rp "Comando: " q; man "$q"; }
+t_ruby() { read -rp "Archivo .rb (Enter = consola): " f; if [ -n "$f" ]; then ruby "$f"; else irb; fi; }
+t_micro() { read -rp "Archivo a editar: " f; micro "$f"; }
+t_bat() { read -rp "Archivo: " f; bat "$f"; }
+t_socat() {
+  read -rp "Puerto de prueba (9000): " p; p=${p:-9000}
+  echo "Escuchando en 127.0.0.1:$p. En otra sesión de Termux escribe: nc 127.0.0.1 $p"
+  socat TCP-LISTEN:"$p",bind=127.0.0.1,reuseaddr -
+}
+t_fd() { read -rp "Nombre o patrón: " q; read -rp "Carpeta (Enter = actual): " d; fd "$q" "${d:-.}" | head -60; }
+t_ncdu() { read -rp "Carpeta (Enter = actual): " d; ncdu "${d:-.}"; }
+t_w3m() { read -rp "URL: " u; w3m "$u"; }
+t_wget() { read -rp "URL a descargar: " u; wget "$u"; }
+t_rsync() { read -rp "Origen: " a; read -rp "Destino: " b; rsync -avh --progress "$a" "$b"; }
+t_bc() { bc -l; }
+
+# ====================== MANTENIMIENTO ======================
+upgrade_all() {
+  pkg update -y && pkg upgrade -y
+  has npm && { echo "Actualizando paquetes npm globales..."; npm update -g; }
+  echo "$(c $OK)Todo actualizado.$RS"
+}
+check_updates() {
+  pkg update -y >/dev/null 2>&1
+  local n; n=$(apt list --upgradable 2>/dev/null | grep -c "upgradable from")
+  if [ "$n" -gt 0 ]; then echo "$(c 214)$n paquetes con actualización.$RS Ejecuta: mcode upgrade"; else echo "$(c $OK)Todo al día.$RS"; fi
+}
+selfupdate() {
+  [ -z "$MC_REPO" ] && { echo "Primero indica tu repositorio: mcode repo https://github.com/USUARIO/minotauro-code.git"; return 1; }
+  has git || pkg install -y git
+  local d="$MCODE_HOME/repo"
+  if [ -d "$d/.git" ]; then git -C "$d" pull --ff-only || return 1; else git clone --depth 1 "$MC_REPO" "$d" || return 1; fi
+  bash "$d/install.sh" --rapido
+}
+doctor() {
+  local P=0
+  ok() { printf '  %s[OK]%s %s\n' "$(c $OK)" "$RS" "$1"; }
+  ko() { printf '  %s[X]%s  %s\n       %s→ %s%s\n' "$(c $BAD)" "$RS" "$1" "$DIM" "$2" "$RS"; P=$((P+1)); }
+  printf '\n  \e[1;38;5;%smDIAGNÓSTICO — Minotauro Code v%s%s\n\n' "$MC_ACCENT" "$VERSION" "$RS"
+  echo "  Termux: ${TERMUX_VERSION:-?}  ·  $(uname -m)  ·  Android $(getprop ro.build.version.release 2>/dev/null)"
+  echo
+  [ -d "${PREFIX:-/x}" ] && ok "Entorno Termux" || ko "No parece Termux" "Usa Termux de F-Droid o GitHub, no de Play Store"
+  [ -d "$MCODE_HOME" ] && ok "Carpeta $MCODE_HOME" || ko "Falta $MCODE_HOME" "Ejecuta: bash install.sh dentro de la carpeta minotauro-code"
+  for f in bin/mcode bin/mcode-ai bin/mcode-learn lessons/terminal.json lessons/retos.json uninstall.sh lib/zshrc lib/themes.sh assets/toro_small.txt assets/toro_mid.txt assets/toro_wide.txt assets/title_small.txt assets/title_wide.txt; do
+    [ -f "$MCODE_HOME/$f" ] || ko "Falta $f" "Reinstala: bash install.sh --rapido"
+  done
+  has mcode && ok "Comando mcode en el PATH" || ko "mcode no está en el PATH" "Reinstala: bash install.sh --rapido"
+  grep -q minotauro "$HOME/.zshrc" 2>/dev/null && ok "~/.zshrc configurado" || ko "~/.zshrc no carga Minotauro Code" "Reinstala: bash install.sh --rapido"
+  readlink -f "$HOME/.termux/shell" 2>/dev/null | grep -q zsh && ok "Shell por defecto: zsh" || ko "El shell por defecto no es zsh" "Ejecuta: chsh -s zsh y reinicia Termux"
+  has zsh && ok "zsh instalado" || ko "zsh no instalado" "pkg install zsh"
+  for p in zsh-autosuggestions zsh-syntax-highlighting; do
+    [ -d "$MCODE_HOME/plugins/$p" ] && ok "Plugin $p" || ko "Falta plugin $p" "Necesita internet: reinstala con bash install.sh --rapido"
+  done
+  grep -q minotauro-code "$HOME/.termux/termux.properties" 2>/dev/null && ok "Barra de teclas extra" || ko "Barra de teclas no configurada" "Reinstala y ejecuta termux-reload-settings"
+  [ -d "$HOME/storage" ] && ok "Acceso a almacenamiento" || ko "Sin acceso a almacenamiento" "Ejecuta: termux-setup-storage"
+  case "${LANG:-}${LC_ALL:-}" in *UTF-8*|*utf8*) ok "Codificación UTF-8" ;; *) ko "Codificación no UTF-8 (${LANG:-vacía})" "Los dibujos pueden verse mal" ;; esac
+  curl -s -I --max-time 4 https://github.com >/dev/null 2>&1 && ok "Internet / GitHub" || ko "Sin acceso a GitHub" "Revisa tu conexión"
+  echo "  Pantalla: $(tput cols 2>/dev/null) columnas × $(tput lines 2>/dev/null) líneas"
+  [ -f "$HOME/minotauro-install.log" ] && echo "  Log de instalación: ~/minotauro-install.log"
+  echo
+  [ $P = 0 ] && echo "  $(c $OK)Todo en orden.$RS" || echo "  $(c 214)$P problema(s). Corrige los [X] y vuelve a correr: mcode doctor$RS"
+  echo
+}
+
+# ====================== AYUDA ======================
+help_cmd() {
+  local a=$MC_ACCENT
+  printf '\n  \e[1;38;5;%sm MINOTAURO CODE %sv%s %s— comandos%s\n\n' "$a" "$RS$DIM" "$VERSION" "$DIM" "$RS"
+  hl() { printf '  \e[38;5;%sm%s%s%s %s\n' "$a" "$1" "$(spaces $(( 22 - ${#1} )))" "$RS" "$2"; }
+  gt() { printf '  \e[1;38;5;%sm%s%s\n' "$1" "$2" "$RS"; }
+  gt $C_LEARN "APRENDER"
+  hl "mcode curso <id>"       "terminal · git · python · redes · web · retos"
+  hl "mcode tutor"            "Pregúntale a la IA (necesita tu clave de API)"
+  gt $a "USAR"
+  hl "mcode"                  "Menú de herramientas"
+  hl "mcode <número>"         "Usa una herramienta (se instala si falta)"
+  hl "mcode list [sección]"   "learn · prog · cyb · srv · ia · util · extra"
+  hl "mcode hide <nombre>"    "Oculta una herramienta del menú"
+  gt $a "PERSONALIZAR"
+  hl "mcode theme [color]"    "Colores: $MC_THEMES"
+  hl "mcode name <texto>"     "Nombre del lab en el prompt"
+  hl "mcode user <texto>"     "Usuario mostrado en el prompt"
+  hl "mcode art <tipo>"       "auto, wide, mid o small"
+  hl "mcode anim on|off"      "Animación del logo"
+  hl "mcode banner"           "Muestra el logo animado"
+  gt $a "MANTENIMIENTO"
+  hl "mcode upgrade"          "Actualiza paquetes y herramientas"
+  hl "mcode upgrade <núm>"    "Actualiza solo esa herramienta"
+  hl "mcode check"            "¿Hay actualizaciones?"
+  hl "mcode selfupdate"       "Actualiza Minotauro Code desde GitHub"
+  hl "mcode repo <url>"       "Guarda tu repositorio de GitHub"
+  hl "mcode doctor"           "Diagnóstico de la instalación"
+  hl "mcode version"          "Versión instalada"
+  printf '  \e[1;38;5;%sm%s%s\n' "$C_CYB" "mcode uninstall       " "$RS$DIM Desinstalar todo$RS"
+  printf '\n  %sDERECHA completa la sugerencia · ARRIBA busca en tu historial · hs palabra%s\n\n' "$DIM" "$RS"
+}
+
+# ====================== ENTRADA ======================
+case "$1" in
+  ""|menu) menu ;;
+  help|-h|--help) help_cmd ;;
+  list|ls) list_tools "$2" ;;
+  ia|prog|cyb|srv|util|extra|learn|aprender|cursos) list_tools "$1" ;;
+  curso) if [ -n "$2" ]; then python "$LEARN" "$2"; else python "$LEARN"; fi ;;
+  tutor) python "$AI" tutor ;;
+  hide) hide_tool "$2" ;;
+  unhide) unhide_tool "$2" ;;
+  banner) shift; banner "$@" ;;
+  version|-v|--version) echo "Minotauro Code v$VERSION" ;;
+  doctor) doctor ;;
+  check) check_updates ;;
+  upgrade|update) if [ -n "$2" ]; then upgrade_tool "$2"; else upgrade_all; fi ;;
+  selfupdate) selfupdate ;;
+  repo) [ -n "$2" ] && { set_cfg MC_REPO "$2"; echo "Repositorio guardado."; } || echo "Uso: mcode repo https://github.com/USUARIO/minotauro-code.git" ;;
+  uninstall) shift; bash "$MCODE_HOME/uninstall.sh" "$@" ;;
+  status) for t in nmap python git; do has "$t" && echo "$(c $OK)[OK]$RS $t" || echo "$(c $BAD)[X]$RS  $t"; done ;;
+  theme)
+    if [ -z "$2" ]; then
+      for t in $MC_THEMES; do mcode_theme "$t"; printf '  \e[38;5;%sm■■■■■■ %s%s\n' "$MC_ACCENT" "$t" "$RS"; done
+      echo "  Usa: mcode theme <nombre>"
+    elif [[ " $MC_THEMES " == *" $2 "* ]]; then set_cfg MC_THEME "$2"; mcode_theme "$2"; echo "$(c $MC_ACCENT)Tema '$2' aplicado.$RS"
+    else echo "Temas: $MC_THEMES"; fi ;;
+  name)  shift; if [ -n "$*" ]; then set_cfg MC_NAME "$*"; echo "Nombre: $*"; else echo "Uso: mcode name <texto>"; fi ;;
+  user)  shift; if [ -n "$*" ]; then set_cfg MC_USER "$*"; echo "Usuario: $*"; else echo "Uso: mcode user <texto>"; fi ;;
+  art)   case "$2" in auto|wide|mid|small) set_cfg MC_ART "$2"; echo "Arte: $2" ;; *) echo "Uso: mcode art auto|wide|mid|small" ;; esac ;;
+  anim)  case "$2" in on|off) set_cfg MC_ANIM "$2"; echo "Animación: $2" ;; *) echo "Uso: mcode anim on|off" ;; esac ;;
+  install) if [ -n "$2" ]; then run_tool "$2"; else echo "Uso: mcode install <número>"; fi ;;
+  *[!0-9]*) echo "Comando desconocido: $1"; help_cmd ;;
+  *) run_tool "$1" ;;
+esac

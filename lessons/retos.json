@@ -1,0 +1,150 @@
+{
+ "id": "retos",
+ "orden": 6,
+ "titulo": "Retos de seguridad defensiva",
+ "descripcion": "Hashes, cifrado básico, análisis de logs y permisos. Todo sobre archivos de práctica.",
+ "archivos": {
+  "mensaje.b64": "RWwgbWlub3RhdXJvIHZpZ2lsYSBlbCBsYWJlcmludG8K\n",
+  "cifrado.txt": "ubyn ynorevagb\n",
+  "secreto.txt": "clave: 1234\n",
+  "acceso.log": "2026-01-10 10:00:01 Accepted password for ana from 198.51.100.7\n2026-01-10 10:00:09 Failed password for root from 203.0.113.5\n2026-01-10 10:00:12 Failed password for root from 203.0.113.5\n2026-01-10 10:00:15 Failed password for admin from 203.0.113.5\n2026-01-10 10:01:02 Failed password for ana from 198.51.100.7\n2026-01-10 10:02:44 Failed password for root from 192.0.2.44\n2026-01-10 10:03:10 Accepted password for ana from 198.51.100.7\n2026-01-10 10:04:20 Failed password for test from 203.0.113.5\n2026-01-10 10:05:31 Failed password for root from 192.0.2.44\n"
+ },
+ "pasos": [
+  {
+   "titulo": "Reto 1: Hash",
+   "texto": "Un hash es una huella digital de un dato: mismo dato, mismo hash; cambia una letra y cambia todo.",
+   "tarea": "Escribe: echo -n \"minotauro\" | sha256sum",
+   "solucion": "echo -n \"minotauro\" | sha256sum",
+   "pista": "-n evita el salto de línea.",
+   "bien": "",
+   "check": {
+    "cmd": "sha256sum",
+    "out": "[0-9a-f]{64}"
+   }
+  },
+  {
+   "titulo": "Reto 2: Huella de un archivo",
+   "texto": "Guardaremos la huella de un archivo para detectar si cambia.",
+   "tarea": "Escribe: echo \"contenido original\" > doc.txt; sha256sum doc.txt > doc.sha256",
+   "solucion": "echo \"contenido original\" > doc.txt; sha256sum doc.txt > doc.sha256",
+   "pista": "Son dos comandos separados por punto y coma.",
+   "bien": "",
+   "check": {
+    "file": [
+     "doc.txt",
+     "doc.sha256"
+    ]
+   }
+  },
+  {
+   "titulo": "Reto 3: Alguien lo modifica",
+   "texto": "Simulemos que alguien cambia el archivo.",
+   "tarea": "Escribe: echo \"cambio malicioso\" >> doc.txt",
+   "solucion": "echo \"cambio malicioso\" >> doc.txt",
+   "pista": "",
+   "bien": "",
+   "check": {
+    "verify": "grep -q cambio doc.txt"
+   },
+   "prep": "[ -f doc.sha256 ] || { echo 'contenido original' > doc.txt; sha256sum doc.txt > doc.sha256; }"
+  },
+  {
+   "titulo": "Reto 4: Detectar el cambio",
+   "texto": "sha256sum -c compara con la huella guardada.",
+   "tarea": "Escribe: sha256sum -c doc.sha256",
+   "solucion": "sha256sum -c doc.sha256",
+   "pista": "",
+   "bien": "Así funcionan las verificaciones de integridad al descargar software.",
+   "check": {
+    "cmd": "sha256sum\\s+-c",
+    "out": "FAILED"
+   },
+   "prep": "[ -f doc.sha256 ] || { echo 'contenido original' > doc.txt; sha256sum doc.txt > doc.sha256; }; grep -q cambio doc.txt || echo cambio >> doc.txt"
+  },
+  {
+   "titulo": "Reto 5: Base64 no es cifrado",
+   "texto": "Base64 solo \"disfraza\" texto; cualquiera lo revierte. Hay un mensaje en mensaje.b64.",
+   "tarea": "Escribe: base64 -d mensaje.b64",
+   "solucion": "base64 -d mensaje.b64",
+   "pista": "-d = decodificar.",
+   "bien": "",
+   "check": {
+    "cmd": "base64",
+    "out": "minotauro"
+   }
+  },
+  {
+   "titulo": "Reto 6: Cifrado César",
+   "texto": "ROT13 desplaza cada letra 13 posiciones. Hay un texto en cifrado.txt.",
+   "tarea": "Escribe: tr 'A-Za-z' 'N-ZA-Mn-za-m' < cifrado.txt",
+   "solucion": "tr 'A-Za-z' 'N-ZA-Mn-za-m' < cifrado.txt",
+   "pista": "Copia el comando completo.",
+   "bien": "Cifrados antiguos como este se rompen en segundos.",
+   "check": {
+    "cmd": "\\btr\\b",
+    "out": "laberinto"
+   }
+  },
+  {
+   "titulo": "Reto 7: Revisar un log",
+   "texto": "acceso.log registra inicios de sesión. ¿Cuántos fallaron?",
+   "tarea": "Escribe: grep -c Failed acceso.log",
+   "solucion": "grep -c Failed acceso.log",
+   "pista": "-c cuenta las coincidencias.",
+   "bien": "",
+   "check": {
+    "cmd": "grep",
+    "out": "7"
+   }
+  },
+  {
+   "titulo": "Reto 8: ¿Quién ataca?",
+   "texto": "Cuenta los intentos fallidos por IP y ordénalos. (Las IP del log son de documentación, no reales.)",
+   "tarea": "Escribe: grep Failed acceso.log | awk '{print $NF}' | sort | uniq -c | sort -rn | head -3",
+   "solucion": "grep Failed acceso.log | awk '{print $NF}' | sort | uniq -c | sort -rn | head -3",
+   "pista": "Copia el comando completo.",
+   "bien": "Así se detecta un intento de fuerza bruta. La defensa: bloquear la IP o usar claves SSH.",
+   "check": {
+    "cmd": "sort.*uniq",
+    "out": "203\\.0\\.113\\.5"
+   }
+  },
+  {
+   "titulo": "Reto 9: Contraseña fuerte",
+   "texto": "Una contraseña aleatoria larga es mejor que una \"inventada\".",
+   "tarea": "Escribe: tr -dc 'A-Za-z0-9' </dev/urandom | head -c 16; echo",
+   "solucion": "tr -dc 'A-Za-z0-9' </dev/urandom | head -c 16; echo",
+   "pista": "Copia el comando completo.",
+   "bien": "",
+   "check": {
+    "cmd": "urandom",
+    "out": "[A-Za-z0-9]{16}"
+   }
+  },
+  {
+   "titulo": "Reto 10: Permisos",
+   "texto": "Un archivo secreto no debe poder leerlo cualquiera. 600 = solo tú.",
+   "tarea": "Escribe: chmod 600 secreto.txt",
+   "solucion": "chmod 600 secreto.txt",
+   "pista": "chmod 600 archivo.",
+   "bien": "",
+   "check": {
+    "cmd": "^chmod\\s",
+    "verify": "[ \"$(stat -c %a secreto.txt)\" = 600 ]"
+   }
+  },
+  {
+   "titulo": "Reto 11: Comprobar permisos",
+   "texto": "",
+   "tarea": "Escribe: ls -l secreto.txt",
+   "solucion": "ls -l secreto.txt",
+   "pista": "",
+   "bien": "¡Completaste los retos de seguridad defensiva!",
+   "check": {
+    "cmd": "^ls\\s+-l",
+    "out": "-rw-------"
+   },
+   "prep": "chmod 600 secreto.txt"
+  }
+ ]
+}

@@ -1,0 +1,138 @@
+{
+ "id": "python",
+ "orden": 3,
+ "titulo": "Python primeros pasos",
+ "descripcion": "Variables, cálculos, bucles, archivos y funciones.",
+ "requiere": [
+  "python"
+ ],
+ "pasos": [
+  {
+   "titulo": "¿Tienes Python?",
+   "texto": "",
+   "tarea": "Escribe: python --version",
+   "solucion": "python --version",
+   "pista": "",
+   "bien": "",
+   "check": {
+    "cmd": "^python3?\\s+--version$",
+    "out": "Python 3"
+   },
+   "requiere": [
+    "python"
+   ]
+  },
+  {
+   "titulo": "Hola, mundo",
+   "texto": "python -c ejecuta una línea de código.",
+   "tarea": "Escribe: python -c \"print('Hola, mundo')\"",
+   "solucion": "python -c \"print('Hola, mundo')\"",
+   "pista": "print() muestra texto.",
+   "bien": "",
+   "check": {
+    "cmd": "print",
+    "out": "Hola"
+   }
+  },
+  {
+   "titulo": "Variables",
+   "texto": "Una variable guarda un valor.",
+   "tarea": "Guarda tu nombre en una variable y salúdate. Ejemplo:\npython -c \"nombre='Ana'; print('Hola', nombre)\"",
+   "solucion": "python -c \"nombre='Ana'; print('Hola', nombre)\"",
+   "pista": "nombre='Ana'; print('Hola', nombre)",
+   "bien": "",
+   "check": {
+    "cmd": "=",
+    "out": "Hola\\s+\\S+"
+   }
+  },
+  {
+   "titulo": "Matemáticas",
+   "texto": "** es \"elevado a\".",
+   "tarea": "Calcula 2 elevado a 10: python -c \"print(2**10)\"",
+   "solucion": "python -c \"print(2**10)\"",
+   "pista": "print(2**10)",
+   "bien": "",
+   "check": {
+    "out": "1024"
+   }
+  },
+  {
+   "titulo": "Bucles",
+   "texto": "Un bucle repite cosas.",
+   "tarea": "Escribe: python -c \"for i in range(3): print(i)\"",
+   "solucion": "python -c \"for i in range(3): print(i)\"",
+   "pista": "range(3) cuenta 0, 1, 2.",
+   "bien": "",
+   "check": {
+    "out": "0\\s+1\\s+2"
+   }
+  },
+  {
+   "titulo": "Tu primer programa",
+   "texto": "Guarda código en un archivo .py.",
+   "tarea": "Escribe: echo \"print('Hola desde un archivo')\" > hola.py",
+   "solucion": "echo \"print('Hola desde un archivo')\" > hola.py",
+   "pista": "",
+   "bien": "",
+   "check": {
+    "file_has": [
+     "hola.py",
+     "print"
+    ]
+   }
+  },
+  {
+   "titulo": "Ejecutarlo",
+   "texto": "",
+   "tarea": "Escribe: python hola.py",
+   "solucion": "python hola.py",
+   "pista": "",
+   "bien": "",
+   "check": {
+    "cmd": "^python3?\\s+hola\\.py$",
+    "out": "\\S"
+   },
+   "prep": "[ -f hola.py ] || echo \"print('Hola desde un archivo')\" > hola.py"
+  },
+  {
+   "titulo": "Una función",
+   "texto": "Una función es código reutilizable. Este comando crea doble.py (copia tal cual).",
+   "tarea": "Escribe: printf 'def doble(n):\\n    return n*2\\n\\nprint(doble(21))\\n' > doble.py",
+   "solucion": "printf 'def doble(n):\\n    return n*2\\n\\nprint(doble(21))\\n' > doble.py",
+   "pista": "Copia el comando completo.",
+   "bien": "",
+   "check": {
+    "file_has": [
+     "doble.py",
+     "def doble"
+    ]
+   }
+  },
+  {
+   "titulo": "Ejecutar la función",
+   "texto": "",
+   "tarea": "Escribe: python doble.py",
+   "solucion": "python doble.py",
+   "pista": "",
+   "bien": "",
+   "check": {
+    "cmd": "^python3?\\s+doble\\.py$",
+    "out": "42"
+   },
+   "prep": "[ -f doble.py ] || printf 'def doble(n):\\n    return n*2\\n\\nprint(doble(21))\\n' > doble.py"
+  },
+  {
+   "titulo": "Instalar librerías",
+   "texto": "pip instala librerías de Python.",
+   "tarea": "Escribe: pip --version",
+   "solucion": "pip --version",
+   "pista": "",
+   "bien": "¡Curso de Python completado!",
+   "check": {
+    "cmd": "^pip3?\\s+--version",
+    "out": "pip"
+   }
+  }
+ ]
+}

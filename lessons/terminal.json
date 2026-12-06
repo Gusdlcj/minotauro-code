@@ -1,0 +1,185 @@
+{
+ "id": "terminal",
+ "orden": 1,
+ "titulo": "Terminal desde cero",
+ "descripcion": "Muévete, crea, copia y busca archivos con comandos reales.",
+ "pasos": [
+  {
+   "titulo": "¿Dónde estoy?",
+   "texto": "La terminal siempre está \"parada\" en una carpeta. El comando pwd te dice cuál.",
+   "tarea": "Escribe: pwd",
+   "solucion": "pwd",
+   "pista": "Son solo tres letras.",
+   "bien": "pwd = print working directory (carpeta actual).",
+   "check": {
+    "cmd": "^pwd$",
+    "out": "mcode-aprender"
+   }
+  },
+  {
+   "titulo": "Ver qué hay",
+   "texto": "ls lista los archivos de la carpeta. Ahora está vacía, así que no mostrará nada (es normal).",
+   "tarea": "Escribe: ls",
+   "solucion": "ls",
+   "pista": "Solo dos letras.",
+   "bien": "ls = list.",
+   "check": {
+    "cmd": "^ls(\\s|$)"
+   }
+  },
+  {
+   "titulo": "Crear una carpeta",
+   "texto": "mkdir crea carpetas.",
+   "tarea": "Escribe: mkdir proyectos",
+   "solucion": "mkdir proyectos",
+   "pista": "mkdir y el nombre de la carpeta.",
+   "bien": "mkdir = make directory.",
+   "check": {
+    "cmd": "^mkdir\\s+proyectos/?$",
+    "file": "proyectos"
+   }
+  },
+  {
+   "titulo": "Entrar a una carpeta",
+   "texto": "cd (change directory) te mueve de carpeta.",
+   "tarea": "Escribe: cd proyectos",
+   "solucion": "cd proyectos",
+   "pista": "cd, espacio, proyectos.",
+   "bien": "Ahora estás dentro de proyectos.",
+   "check": {
+    "cmd": "^cd\\s+proyectos/?$",
+    "cwd": "proyectos$"
+   },
+   "prep": "mkdir -p proyectos"
+  },
+  {
+   "titulo": "Crear un archivo vacío",
+   "texto": "touch crea un archivo vacío.",
+   "tarea": "Escribe: touch notas.txt",
+   "solucion": "touch notas.txt",
+   "pista": "touch y el nombre del archivo.",
+   "bien": "",
+   "check": {
+    "cmd": "^touch\\s+notas\\.txt$",
+    "file": "notas.txt"
+   },
+   "cwd": "proyectos",
+   "prep": "mkdir -p proyectos"
+  },
+  {
+   "titulo": "Escribir en un archivo",
+   "texto": "echo imprime texto. Con > lo guardas dentro de un archivo (¡reemplaza lo que había!).",
+   "tarea": "Escribe: echo \"hola mundo\" > notas.txt",
+   "solucion": "echo \"hola mundo\" > notas.txt",
+   "pista": "Usa el símbolo > entre el texto y el archivo.",
+   "bien": "> redirige la salida a un archivo.",
+   "check": {
+    "file_has": [
+     "notas.txt",
+     "."
+    ]
+   },
+   "cwd": "proyectos",
+   "prep": "mkdir -p proyectos; touch proyectos/notas.txt"
+  },
+  {
+   "titulo": "Leer un archivo",
+   "texto": "cat muestra el contenido de un archivo.",
+   "tarea": "Escribe: cat notas.txt",
+   "solucion": "cat notas.txt",
+   "pista": "cat y el nombre.",
+   "bien": "",
+   "check": {
+    "cmd": "^cat\\s+notas\\.txt$",
+    "out": "hola"
+   },
+   "cwd": "proyectos",
+   "prep": "mkdir -p proyectos; cd proyectos; [ -s notas.txt ] || echo 'hola mundo' > notas.txt"
+  },
+  {
+   "titulo": "Copiar",
+   "texto": "cp copia un archivo.",
+   "tarea": "Escribe: cp notas.txt copia.txt",
+   "solucion": "cp notas.txt copia.txt",
+   "pista": "cp origen destino.",
+   "bien": "",
+   "check": {
+    "cmd": "^cp\\s+notas\\.txt\\s+copia\\.txt$",
+    "file": "copia.txt"
+   },
+   "cwd": "proyectos",
+   "prep": "mkdir -p proyectos; cd proyectos; [ -s notas.txt ] || echo 'hola mundo' > notas.txt"
+  },
+  {
+   "titulo": "Mover o renombrar",
+   "texto": "mv mueve o renombra.",
+   "tarea": "Escribe: mv copia.txt archivo.txt",
+   "solucion": "mv copia.txt archivo.txt",
+   "pista": "mv origen destino.",
+   "bien": "",
+   "check": {
+    "cmd": "^mv\\s+copia\\.txt\\s+archivo\\.txt$",
+    "file": "archivo.txt",
+    "gone": "copia.txt"
+   },
+   "cwd": "proyectos",
+   "prep": "mkdir -p proyectos; cd proyectos; [ -s notas.txt ] || echo 'hola mundo' > notas.txt; [ -f copia.txt ] || [ -f archivo.txt ] || cp notas.txt copia.txt"
+  },
+  {
+   "titulo": "Buscar texto",
+   "texto": "grep busca texto dentro de archivos.",
+   "tarea": "Escribe: grep hola notas.txt",
+   "solucion": "grep hola notas.txt",
+   "pista": "grep palabra archivo.",
+   "bien": "",
+   "check": {
+    "cmd": "^grep\\s",
+    "out": "hola"
+   },
+   "cwd": "proyectos",
+   "prep": "mkdir -p proyectos; cd proyectos; [ -s notas.txt ] || echo 'hola mundo' > notas.txt"
+  },
+  {
+   "titulo": "Tuberías",
+   "texto": "El símbolo | pasa la salida de un comando al siguiente. wc -l cuenta líneas: así cuentas cuántos archivos hay.",
+   "tarea": "Escribe: ls | wc -l",
+   "solucion": "ls | wc -l",
+   "pista": "ls, barra vertical, wc -l.",
+   "bien": "Las tuberías combinan comandos pequeños en cosas poderosas.",
+   "check": {
+    "cmd": "\\|",
+    "out": "\\d"
+   },
+   "cwd": "proyectos",
+   "prep": "mkdir -p proyectos; cd proyectos; [ -s notas.txt ] || echo 'hola mundo' > notas.txt"
+  },
+  {
+   "titulo": "Borrar",
+   "texto": "rm borra archivos. ¡No hay papelera! Aquí solo puedes borrar dentro de la carpeta de práctica.",
+   "tarea": "Escribe: rm archivo.txt",
+   "solucion": "rm archivo.txt",
+   "pista": "rm y el nombre.",
+   "bien": "Con rm siempre revisa antes lo que borras.",
+   "check": {
+    "cmd": "^rm\\s",
+    "gone": "archivo.txt"
+   },
+   "cwd": "proyectos",
+   "prep": "mkdir -p proyectos; cd proyectos; [ -f archivo.txt ] || echo x > archivo.txt"
+  },
+  {
+   "titulo": "Subir un nivel",
+   "texto": "Dos puntos (..) significan \"la carpeta de arriba\".",
+   "tarea": "Escribe: cd ..",
+   "solucion": "cd ..",
+   "pista": "cd y dos puntos.",
+   "bien": "¡Terminaste el curso de terminal!",
+   "check": {
+    "cmd": "^cd\\s+\\.\\./?$",
+    "cwd": "terminal$"
+   },
+   "cwd": "proyectos",
+   "prep": "mkdir -p proyectos"
+  }
+ ]
+}

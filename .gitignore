@@ -1,0 +1,11 @@
+__pycache__/
+run/
+plugins/
+repo/
+config.sh
+ai.json
+progress.txt
+extras.db
+hidden.txt
+*.log
+*.bak

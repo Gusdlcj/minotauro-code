@@ -1,0 +1,202 @@
+{
+ "id": "git",
+ "orden": 2,
+ "titulo": "Git básico",
+ "descripcion": "Guarda versiones de tu trabajo: init, add, commit, log, ramas.",
+ "requiere": [
+  "git"
+ ],
+ "pasos": [
+  {
+   "titulo": "Versión de Git",
+   "texto": "Git guarda el historial de tus archivos.",
+   "tarea": "Escribe: git --version",
+   "solucion": "git --version",
+   "pista": "",
+   "bien": "",
+   "check": {
+    "cmd": "^git\\s+--version$",
+    "out": "git version"
+   },
+   "requiere": [
+    "git"
+   ]
+  },
+  {
+   "titulo": "Carpeta del proyecto",
+   "texto": "Cada proyecto vive en su carpeta.",
+   "tarea": "Escribe: mkdir mi-repo",
+   "solucion": "mkdir mi-repo",
+   "pista": "",
+   "bien": "",
+   "check": {
+    "cmd": "^mkdir\\s+mi-repo/?$",
+    "file": "mi-repo"
+   }
+  },
+  {
+   "titulo": "Entrar",
+   "texto": "",
+   "tarea": "Escribe: cd mi-repo",
+   "solucion": "cd mi-repo",
+   "pista": "",
+   "bien": "",
+   "check": {
+    "cmd": "^cd\\s+mi-repo/?$",
+    "cwd": "mi-repo$"
+   },
+   "prep": "mkdir -p mi-repo"
+  },
+  {
+   "titulo": "Iniciar Git",
+   "texto": "git init convierte la carpeta en un repositorio (crea una carpeta oculta .git).",
+   "tarea": "Escribe: git init",
+   "solucion": "git init",
+   "pista": "",
+   "bien": "",
+   "check": {
+    "cmd": "^git\\s+init",
+    "file": ".git"
+   },
+   "cwd": "mi-repo",
+   "prep": "mkdir -p mi-repo"
+  },
+  {
+   "titulo": "Tu nombre",
+   "texto": "Git firma cada cambio con tu nombre.",
+   "tarea": "Escribe: git config user.name \"Tu Nombre\"",
+   "solucion": "git config user.name \"Aprendiz\"",
+   "pista": "Pon tu nombre entre comillas.",
+   "bien": "",
+   "check": {
+    "cmd": "^git\\s+config\\s+user\\.name",
+    "verify": "git config user.name | grep -q ."
+   },
+   "cwd": "mi-repo",
+   "prep": "mkdir -p mi-repo; cd mi-repo; [ -d .git ] || git init -q"
+  },
+  {
+   "titulo": "Tu correo",
+   "texto": "",
+   "tarea": "Escribe: git config user.email \"tu@correo.com\"",
+   "solucion": "git config user.email \"aprendiz@example.com\"",
+   "pista": "Igual que el nombre, con user.email.",
+   "bien": "",
+   "check": {
+    "cmd": "^git\\s+config\\s+user\\.email",
+    "verify": "git config user.email | grep -q ."
+   },
+   "cwd": "mi-repo",
+   "prep": "mkdir -p mi-repo; cd mi-repo; [ -d .git ] || git init -q"
+  },
+  {
+   "titulo": "Crear un archivo",
+   "texto": "",
+   "tarea": "Escribe: echo \"# Mi proyecto\" > README.md",
+   "solucion": "echo \"# Mi proyecto\" > README.md",
+   "pista": "",
+   "bien": "",
+   "check": {
+    "file": "README.md"
+   },
+   "cwd": "mi-repo",
+   "prep": "mkdir -p mi-repo; cd mi-repo; [ -d .git ] || git init -q"
+  },
+  {
+   "titulo": "Ver el estado",
+   "texto": "git status te dice qué cambió. Verás README.md como \"Untracked\" (sin seguimiento).",
+   "tarea": "Escribe: git status",
+   "solucion": "git status",
+   "pista": "",
+   "bien": "",
+   "check": {
+    "cmd": "^git\\s+status",
+    "out": "(?i)untracked"
+   },
+   "cwd": "mi-repo",
+   "prep": "mkdir -p mi-repo; cd mi-repo; [ -d .git ] || git init -q; [ -f README.md ] || echo '# Mi proyecto' > README.md"
+  },
+  {
+   "titulo": "Preparar el cambio",
+   "texto": "git add pone el archivo en la \"zona de preparación\".",
+   "tarea": "Escribe: git add README.md",
+   "solucion": "git add README.md",
+   "pista": "",
+   "bien": "",
+   "check": {
+    "cmd": "^git\\s+add",
+    "verify": "git diff --cached --name-only | grep -q README.md"
+   },
+   "cwd": "mi-repo",
+   "prep": "mkdir -p mi-repo; cd mi-repo; [ -d .git ] || git init -q; [ -f README.md ] || echo '# Mi proyecto' > README.md"
+  },
+  {
+   "titulo": "Guardar la versión",
+   "texto": "git commit guarda una versión con un mensaje.",
+   "tarea": "Escribe: git commit -m \"primer commit\"",
+   "solucion": "git commit -m \"primer commit\"",
+   "pista": "Usa -m y el mensaje entre comillas.",
+   "bien": "¡Tu primera versión guardada!",
+   "check": {
+    "cmd": "^git\\s+commit",
+    "verify": "git log --oneline | grep -q ."
+   },
+   "cwd": "mi-repo",
+   "prep": "mkdir -p mi-repo; cd mi-repo; [ -d .git ] || git init -q; git config user.name >/dev/null || git config user.name Aprendiz; git config user.email >/dev/null || git config user.email aprendiz@example.com; [ -f README.md ] || echo '# Mi proyecto' > README.md; git add README.md"
+  },
+  {
+   "titulo": "Ver el historial",
+   "texto": "",
+   "tarea": "Escribe: git log --oneline",
+   "solucion": "git log --oneline",
+   "pista": "",
+   "bien": "",
+   "check": {
+    "cmd": "^git\\s+log",
+    "out": "[0-9a-f]{7}"
+   },
+   "cwd": "mi-repo",
+   "prep": "mkdir -p mi-repo; cd mi-repo; [ -d .git ] || git init -q; git config user.name >/dev/null || git config user.name Aprendiz; git config user.email >/dev/null || git config user.email aprendiz@example.com; [ -f README.md ] || echo '# Mi proyecto' > README.md; git add README.md; git commit -qm 'primer commit' 2>/dev/null; true"
+  },
+  {
+   "titulo": "Hacer un cambio",
+   "texto": "",
+   "tarea": "Escribe: echo \"Hola\" >> README.md",
+   "solucion": "echo \"Hola\" >> README.md",
+   "pista": "Con >> agregas al final sin borrar.",
+   "bien": "",
+   "check": {
+    "verify": "grep -q Hola README.md"
+   },
+   "cwd": "mi-repo",
+   "prep": "mkdir -p mi-repo; cd mi-repo; [ -d .git ] || git init -q; [ -f README.md ] || echo '# Mi proyecto' > README.md"
+  },
+  {
+   "titulo": "Ver la diferencia",
+   "texto": "git diff muestra qué cambió desde la última versión.",
+   "tarea": "Escribe: git diff",
+   "solucion": "git diff",
+   "pista": "",
+   "bien": "",
+   "check": {
+    "cmd": "^git\\s+diff",
+    "out": "\\+Hola"
+   },
+   "cwd": "mi-repo",
+   "prep": "mkdir -p mi-repo; cd mi-repo; [ -d .git ] || git init -q; git config user.name >/dev/null || git config user.name Aprendiz; git config user.email >/dev/null || git config user.email aprendiz@example.com; [ -f README.md ] || echo '# Mi proyecto' > README.md; git rev-parse HEAD >/dev/null 2>&1 || { git add README.md; git commit -qm base; }; grep -q Hola README.md || echo Hola >> README.md"
+  },
+  {
+   "titulo": "Crear una rama",
+   "texto": "Las ramas te dejan probar ideas sin romper lo principal.",
+   "tarea": "Escribe: git checkout -b prueba",
+   "solucion": "git checkout -b prueba",
+   "pista": "También sirve: git switch -c prueba",
+   "bien": "¡Curso de Git completado!",
+   "check": {
+    "verify": "git rev-parse --abbrev-ref HEAD | grep -q prueba"
+   },
+   "cwd": "mi-repo",
+   "prep": "mkdir -p mi-repo; cd mi-repo; [ -d .git ] || git init -q; git config user.name >/dev/null || git config user.name Aprendiz; git config user.email >/dev/null || git config user.email aprendiz@example.com; [ -f README.md ] || echo '# Mi proyecto' > README.md; git add README.md; git commit -qm base 2>/dev/null; true"
+  }
+ ]
+}

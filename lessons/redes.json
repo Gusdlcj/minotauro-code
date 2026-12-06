@@ -1,0 +1,120 @@
+{
+ "id": "redes",
+ "orden": 4,
+ "titulo": "Redes básicas",
+ "descripcion": "Ping, IP, HTTP, DNS y certificados. Algunos pasos necesitan internet.",
+ "pasos": [
+  {
+   "titulo": "Ping a ti mismo",
+   "texto": "127.0.0.1 es tu propio dispositivo (localhost). ping comprueba si algo responde.",
+   "tarea": "Escribe: ping -c 2 127.0.0.1",
+   "solucion": "ping -c 2 127.0.0.1",
+   "pista": "-c 2 = solo 2 intentos.",
+   "bien": "",
+   "check": {
+    "cmd": "^ping\\s",
+    "out": "(?i)(bytes from|2 received|2 packets)"
+   },
+   "requiere": [
+    "ping"
+   ],
+   "red": true
+  },
+  {
+   "titulo": "Tu IP local",
+   "texto": "Tu IP en la red Wi-Fi. (Android puede restringir estos comandos: si falla, escribe saltar)",
+   "tarea": "Escribe: ifconfig   (o: ip -4 addr)",
+   "solucion": "ifconfig",
+   "pista": "",
+   "bien": "",
+   "check": {
+    "cmd": "^(ifconfig|ip\\s+(-4\\s+)?a(ddr)?)(\\s|$)",
+    "out": "inet"
+   },
+   "requiere": [
+    "ifconfig"
+   ],
+   "red": true
+  },
+  {
+   "titulo": "Cabeceras HTTP",
+   "texto": "Cada página web responde con cabeceras. example.com es un sitio de pruebas oficial.",
+   "tarea": "Escribe: curl -I https://example.com",
+   "solucion": "curl -I https://example.com",
+   "pista": "-I pide solo las cabeceras.",
+   "bien": "",
+   "check": {
+    "cmd": "^curl\\s.*(-I|--head)",
+    "out": "HTTP/"
+   },
+   "requiere": [
+    "curl"
+   ],
+   "red": true
+  },
+  {
+   "titulo": "Código de estado",
+   "texto": "200 significa \"todo bien\", 404 \"no existe\".",
+   "tarea": "Escribe: curl -s -o /dev/null -w \"%{http_code}\\n\" https://example.com",
+   "solucion": "curl -s -o /dev/null -w \"%{http_code}\\n\" https://example.com",
+   "pista": "Copia el comando completo.",
+   "bien": "",
+   "check": {
+    "cmd": "http_code",
+    "out": "200"
+   },
+   "requiere": [
+    "curl"
+   ],
+   "red": true
+  },
+  {
+   "titulo": "DNS",
+   "texto": "DNS traduce nombres a direcciones IP.",
+   "tarea": "Escribe: dig +short example.com",
+   "solucion": "dig +short example.com",
+   "pista": "",
+   "bien": "",
+   "check": {
+    "cmd": "^dig\\s",
+    "out": "\\d+\\.\\d+\\.\\d+\\.\\d+"
+   },
+   "requiere": [
+    "dig"
+   ],
+   "red": true
+  },
+  {
+   "titulo": "Certificado HTTPS",
+   "texto": "Los sitios seguros tienen un certificado con fecha de vencimiento.",
+   "tarea": "Escribe: echo | openssl s_client -connect example.com:443 2>/dev/null | openssl x509 -noout -dates",
+   "solucion": "echo | openssl s_client -connect example.com:443 2>/dev/null | openssl x509 -noout -dates",
+   "pista": "Copia el comando completo.",
+   "bien": "",
+   "check": {
+    "cmd": "openssl",
+    "out": "notAfter"
+   },
+   "requiere": [
+    "openssl"
+   ],
+   "red": true
+  },
+  {
+   "titulo": "Tu IP pública",
+   "texto": "Así te ve Internet.",
+   "tarea": "Escribe: curl -4 -s ifconfig.me",
+   "solucion": "curl -4 -s ifconfig.me",
+   "pista": "",
+   "bien": "¡Curso de redes completado!",
+   "check": {
+    "cmd": "^curl",
+    "out": "\\d+\\.\\d+\\.\\d+\\.\\d+"
+   },
+   "requiere": [
+    "curl"
+   ],
+   "red": true
+  }
+ ]
+}

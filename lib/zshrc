@@ -1,0 +1,65 @@
+# Minotauro Code - configuración de zsh
+export MCODE_HOME="$HOME/.minotauro"
+[ -f "$MCODE_HOME/config.sh" ] && source "$MCODE_HOME/config.sh"
+source "$MCODE_HOME/lib/themes.sh"
+mcode_theme "$MC_THEME"
+
+# --- Historial: recuerda todo lo que escribes ---
+HISTFILE="$HOME/.zsh_history"
+HISTSIZE=50000
+SAVEHIST=50000
+setopt APPEND_HISTORY INC_APPEND_HISTORY SHARE_HISTORY
+setopt HIST_IGNORE_DUPS HIST_IGNORE_SPACE HIST_REDUCE_BLANKS
+
+autoload -Uz compinit && compinit -u
+zstyle ':completion:*' menu select
+
+# --- Autosugerencias: la barra te recuerda comandos, → los completa ---
+[ -f "$MCODE_HOME/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh" ] && \
+  source "$MCODE_HOME/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh"
+ZSH_AUTOSUGGEST_STRATEGY=(history completion)
+ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=240'
+
+autoload -Uz up-line-or-beginning-search down-line-or-beginning-search
+zle -N up-line-or-beginning-search
+zle -N down-line-or-beginning-search
+bindkey '^[[A' up-line-or-beginning-search;  bindkey '^[OA' up-line-or-beginning-search
+bindkey '^[[B' down-line-or-beginning-search; bindkey '^[OB' down-line-or-beginning-search
+bindkey '^[[C' forward-char; bindkey '^[OC' forward-char
+[ -f "$PREFIX/share/fzf/key-bindings.zsh" ] && source "$PREFIX/share/fzf/key-bindings.zsh"
+
+# --- Prompt de dos líneas; el $ cambia a rojo si el último comando falló ---
+mcode_prompt() {
+  local u="${MC_USER:-${USER:-$(whoami)}}" n="$MC_NAME" a="$MC_ACCENT"
+  u="${u//\%/%%}"; n="${n//\%/%%}"
+  PROMPT="%F{$a}┌──(%B${n}%b)─[%F{255}${u}%F{$a}]─[%F{229}%~%F{$a}]"$'\n'"%F{$a}└─%(?.%F{46}.%F{196})%B\$%b%f "
+  RPROMPT='%(?..%F{196}✘ %? %f)%F{240}%D{%a %b %d %H:%M:%S %Y}%f'
+}
+mcode_prompt
+
+# mcode recarga colores y prompt al cambiar tema, nombre o usuario
+mcode() {
+  command mcode "$@"
+  case "$1" in
+    name|user|theme)
+      source "$MCODE_HOME/config.sh"; mcode_theme "$MC_THEME"; mcode_prompt ;;
+  esac
+}
+Mcode() { mcode "$@"; }
+
+# --- Alias útiles ---
+alias ll='ls -lah --color=auto'
+alias ls='ls --color=auto'
+alias hs='history 1 | grep -i'
+alias myip='curl -4 -s ifconfig.me; echo'
+alias update='pkg update -y && pkg upgrade -y'
+
+# Resaltado de sintaxis (al final)
+[ -f "$MCODE_HOME/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh" ] && \
+  source "$MCODE_HOME/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
+
+# --- Logo animado en cada sesión nueva ---
+if [[ -o interactive && -z "$MCODE_SHOWN" ]]; then
+  export MCODE_SHOWN=1
+  command -v mcode >/dev/null && command mcode banner --startup
+fi

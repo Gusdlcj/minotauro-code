@@ -1,0 +1,5 @@
+MC_NAME="Minotauro-Code"
+MC_USER=""
+MC_THEME="rojo"
+MC_ART="auto"
+MC_ANIM="on"
