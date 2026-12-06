@@ -4,6 +4,8 @@ Laboratorio para Termux con logo de toro animado, panel de datos del dispositivo
 
 Todo lo que instales por tu cuenta con `pkg` o `npm` aparece solo en el menú, en "Mis otras herramientas".
 
+![Minotauro Code](docs/captura.jpg)
+
 ## Instalación
 ```bash
 pkg install -y git
